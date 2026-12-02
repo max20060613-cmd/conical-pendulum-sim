@@ -29,6 +29,9 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 .wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 h1{font-size:1.3rem;margin:0}
 .sub{color:var(--muted);font-size:.85rem}
+.exam{display:inline-block;margin-top:6px;font-size:.82rem;padding:2px 10px;border-radius:99px;background:var(--sunk);color:var(--ink)}
+.byline{font-size:.8rem;color:var(--muted);margin-top:4px}
+footer.copy{font-size:.78rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
 #stage{position:relative;width:100%;height:min(62vh,560px);border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--scene);touch-action:none;cursor:grab}
 #stage canvas{display:block;width:100%;height:100%}
 .hint{position:absolute;left:12px;bottom:10px;font-size:.78rem;color:var(--muted);pointer-events:none}
@@ -58,6 +61,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
   <div>
     <h1>錐動擺模擬實驗台</h1>
     <div class="sub">設定擺長和擺角，放手讓螺帽轉圈，自己數圈數、用碼錶量週期。</div>
+    <div class="exam">適用：103 學年度 國立成功大學與臺南一中高中科學班 實驗實作・物理科「錐動擺的週期」</div>
+    <div class="byline">作者：林軒名</div>
   </div>
 
   <div id="stage"><span class="hint">拖曳旋轉視角・滾輪或雙指縮放</span></div>
@@ -91,6 +96,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
     </div>
   </div>
   <p class="note" style="margin:0">物理設定：g = 9.80 m/s²，螺帽受重力、線張力與空氣阻力。放手時的推力有約 1.5% 的手感誤差，所以軌跡不會完美。能量會被空氣阻力和支點摩擦吃掉，擺角會一圈一圈變小，轉圈也跟著變慢。地上的紅線是數圈用的起點線。</p>
+  <footer class="copy">© 2026 林軒名 保留所有權利。本模擬器供教學練習使用，未經作者同意請勿轉載、修改或作商業用途。考題內容版權屬原命題單位。</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
