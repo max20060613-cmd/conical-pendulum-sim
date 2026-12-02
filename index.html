@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>錐動擺模擬實驗台</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: 上方 3D 實驗畫面，下方一排設定與碼錶 */
+:root{
+  --bg:#eef1f3; --surface:#ffffff; --sunk:#dfe5e8; --ink:#17222a; --muted:#56666f; --line:#c3cfd4;
+  --accent:#0c6f7b; --accent-ink:#ffffff; --signal:#c4531d;
+  --scene:#e4e9ec; --floor:#cfd8dc; --gridc:#b4c1c7; --steel:#8a969e; --threadc:#2b2f33;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10161a; --surface:#182127; --sunk:#0b1013; --ink:#e0e7eb; --muted:#8e9fa9; --line:#2a3840;
+  --accent:#3fb2be; --accent-ink:#04262a; --signal:#f08a50;
+  --scene:#141c21; --floor:#1c262c; --gridc:#2e3d46; --steel:#a7b3bb; --threadc:#e6e6e6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10161a; --surface:#182127; --sunk:#0b1013; --ink:#e0e7eb; --muted:#8e9fa9; --line:#2a3840;
+  --accent:#3fb2be; --accent-ink:#04262a; --signal:#f08a50;
+  --scene:#141c21; --floor:#1c262c; --gridc:#2e3d46; --steel:#a7b3bb; --threadc:#e6e6e6; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 32px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:1.3rem;margin:0}
+.sub{color:var(--muted);font-size:.85rem}
+#stage{position:relative;width:100%;height:min(62vh,560px);border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--scene);touch-action:none;cursor:grab}
+#stage canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;left:12px;bottom:10px;font-size:.78rem;color:var(--muted);pointer-events:none}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:14px;align-items:stretch}
+@media (max-width:820px){.bar{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.field{display:flex;flex-direction:column;gap:2px}
+.field .top{display:flex;justify-content:space-between;font-size:.9rem}
+.val{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:.92rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:7px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:500}
+.disp{font-family:var(--f-mono);font-size:2.3rem;font-weight:600;font-variant-numeric:tabular-nums;background:var(--sunk);border-radius:8px;padding:2px 16px;text-align:center}
+.disp.run{color:var(--signal)}
+.laps{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);max-height:8em;overflow:auto;margin:0;padding-left:1.6em}
+.laps li{font-variant-numeric:tabular-nums}
+.kbd{font-family:var(--f-mono);font-size:.75rem;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.note{font-size:.8rem;color:var(--muted)}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>錐動擺模擬實驗台</h1>
+    <div class="sub">設定擺長和擺角，放手讓螺帽轉圈，自己數圈數、用碼錶量週期。</div>
+  </div>
+
+  <div id="stage"><span class="hint">拖曳旋轉視角・滾輪或雙指縮放</span></div>
+
+  <div class="bar">
+    <div class="panel">
+      <div class="field"><div class="top"><label for="L">擺長 L</label><span class="val" id="Lv">50.0 cm</span></div>
+        <input type="range" id="L" min="10" max="100" step="0.5" value="50"></div>
+      <div class="field"><div class="top"><label for="th">擺角 θ</label><span class="val" id="thv">30°</span></div>
+        <input type="range" id="th" min="5" max="70" step="1" value="30"></div>
+      <div class="row">
+        <button class="primary" id="go">放手</button>
+        <button id="stop">抓住重來</button>
+      </div>
+      <div class="note" id="state">螺帽拉在起始位置，按「放手」開始轉。</div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <strong>碼錶</strong><span class="note">按 <span class="kbd">空白鍵</span> 開始／停止</span>
+      </div>
+      <div class="disp" id="sw">00:00.00</div>
+      <div class="row">
+        <button class="primary" id="swGo">開始／停止</button>
+        <button id="swReset">歸零</button>
+      </div>
+    </div>
+    <div class="panel">
+      <strong>計時紀錄</strong>
+      <ol class="laps" id="laps"></ol>
+      <div><button id="clearLaps">清除</button></div>
+    </div>
+  </div>
+  <p class="note" style="margin:0">物理設定：g = 9.80 m/s²，螺帽受重力、線張力與空氣阻力。放手時的推力有約 1.5% 的手感誤差，所以軌跡不會完美。能量會被空氣阻力和支點摩擦吃掉，擺角會一圈一圈變小，轉圈也跟著變慢。地上的紅線是數圈用的起點線。</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const G=980;          // cm/s²
+const AIR=2.5e-4;     // 二次空氣阻力係數 (1/cm)：約 15 g 螺帽，含整條棉線的拖曳
+const FRIC=0.02;      // 支點摩擦、線扭轉的線性阻尼 (1/s)
+const PIVOT_H=120;    // 支點離地高度 (cm)
+const $=s=>document.querySelector(s);
+const rad=d=>d*Math.PI/180;
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- 3D 場景（y 向上，單位 cm，支點在原點） ---------- */
+const stage=$('#stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,1,2000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x667788,0.9));
+const sun=new THREE.DirectionalLight(0xffffff,0.7);sun.position.set(80,150,60);scene.add(sun);
+
+const floorMat=new THREE.MeshLambertMaterial();
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,400),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-PIVOT_H;scene.add(floor);
+let grid=null;
+const woodMat=new THREE.MeshLambertMaterial({color:0x9a7b55});
+const arm=new THREE.Mesh(new THREE.BoxGeometry(60,3,3),woodMat);arm.position.set(-30,1.5,0);scene.add(arm);
+const post=new THREE.Mesh(new THREE.BoxGeometry(3,PIVOT_H+3,3),woodMat);post.position.set(-60,-PIVOT_H/2+1.5,0);scene.add(post);
+
+const threadMat=new THREE.LineBasicMaterial();
+const threadGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,-50,0)]);
+const threadLine=new THREE.Line(threadGeo,threadMat);threadLine.frustumCulled=false;scene.add(threadLine);
+
+const nutMat=new THREE.MeshStandardMaterial({metalness:.35,roughness:.4,emissive:0x333a40});
+const shp=new THREE.Shape();for(let i=0;i<6;i++){const a=i*Math.PI/3;i?shp.lineTo(Math.cos(a),Math.sin(a)):shp.moveTo(Math.cos(a),Math.sin(a));}shp.closePath();
+const hole=new THREE.Path();hole.absarc(0,0,0.45,0,Math.PI*2,true);shp.holes.push(hole);
+const nutGeo=new THREE.ExtrudeGeometry(shp,{depth:1.2,bevelEnabled:false});nutGeo.translate(0,0,-0.6);nutGeo.rotateX(Math.PI/2);
+const nut=new THREE.Mesh(nutGeo,nutMat);nut.scale.setScalar(2.2);scene.add(nut);
+
+const plumbMat=new THREE.LineDashedMaterial({dashSize:2,gapSize:2,transparent:true,opacity:.5});
+const plumb=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,-PIVOT_H,0)]),plumbMat);plumb.computeLineDistances();scene.add(plumb);
+
+const markMat=new THREE.MeshBasicMaterial();
+const mark=new THREE.Mesh(new THREE.PlaneGeometry(1,0.6),markMat);mark.rotation.x=-Math.PI/2;mark.position.y=-PIVOT_H+0.05;scene.add(mark);
+
+const TRAIL=160,trailPos=new Float32Array(TRAIL*3),trailGeo=new THREE.BufferGeometry();
+trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+const trailMat=new THREE.LineBasicMaterial({transparent:true,opacity:.55});const trailLine=new THREE.Line(trailGeo,trailMat);trailLine.frustumCulled=false;scene.add(trailLine);let trailN=0;
+
+function applyTheme(){
+  scene.background=new THREE.Color(css('--scene'));floorMat.color.set(css('--floor'));
+  if(grid)scene.remove(grid);grid=new THREE.GridHelper(400,40,css('--gridc'),css('--gridc'));grid.position.y=-PIVOT_H+0.02;scene.add(grid);
+  threadMat.color.set(css('--threadc'));nutMat.color.set(css('--steel'));plumbMat.color.set(css('--muted'));
+  trailMat.color.set(css('--signal'));markMat.color.set(css('--signal'));}
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- 相機：拖曳旋轉、滾輪／雙指縮放 ---------- */
+const cam={yaw:0.6,pitch:0.45,zoom:1};
+function placeCam(){const ty=-S.L*0.75,dist=(S.L*1.6+45)*cam.zoom;
+  camera.position.set(dist*Math.cos(cam.pitch)*Math.sin(cam.yaw),ty+dist*Math.sin(cam.pitch),dist*Math.cos(cam.pitch)*Math.cos(cam.yaw));
+  camera.lookAt(0,ty,0);}
+const ptrs=new Map();let pinch0=null;
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.style.cursor='grabbing';});
+stage.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
+  if(ptrs.size===1){cam.yaw-=(e.clientX-p.x)*0.008;cam.pitch=Math.max(-0.2,Math.min(1.5,cam.pitch+(e.clientY-p.y)*0.006));}
+  p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0)cam.zoom=Math.max(.3,Math.min(3,cam.zoom*pinch0/d));pinch0=d;}});
+const up=e=>{ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size)stage.style.cursor='grab';};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(.3,Math.min(3,cam.zoom*(1+e.deltaY*0.001)));},{passive:false});
+let lastSize='';
+function resize(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;const k=r.width+'x'+r.height;if(k===lastSize)return;lastSize=k;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage);
+
+/* ---------- 物理：球面擺 + 空氣阻力，RK4（z 向下為正） ---------- */
+const S={L:50,th:30,running:false,p:[0,0,50],v:[0,0,0]};
+function accel(p,v){const k=FRIC+AIR*Math.hypot(v[0],v[1],v[2]);
+  const f=[-k*v[0],-k*v[1],G-k*v[2]];const L2=p[0]*p[0]+p[1]*p[1]+p[2]*p[2];
+  const lam=(p[0]*f[0]+p[1]*f[1]+p[2]*f[2]+v[0]*v[0]+v[1]*v[1]+v[2]*v[2])/L2;
+  return[f[0]-lam*p[0],f[1]-lam*p[1],f[2]-lam*p[2]];}
+const ad=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+function step(dt){const p=S.p,v=S.v,L=S.L;
+  const a1=accel(p,v),p2=ad(p,v,dt/2),v2=ad(v,a1,dt/2),a2=accel(p2,v2),p3=ad(p,v2,dt/2),v3=ad(v,a2,dt/2),a3=accel(p3,v3),p4=ad(p,v3,dt),v4=ad(v,a3,dt),a4=accel(p4,v4);
+  let np=[0,1,2].map(i=>p[i]+dt/6*(v[i]+2*v2[i]+2*v3[i]+v4[i]));let nv=[0,1,2].map(i=>v[i]+dt/6*(a1[i]+2*a2[i]+2*a3[i]+a4[i]));
+  const n=Math.hypot(...np);np=np.map(x=>x*L/n);const vr=(np[0]*nv[0]+np[1]*nv[1]+np[2]*nv[2])/(L*L);nv=nv.map((x,i)=>x-vr*np[i]);
+  S.p=np;S.v=nv;}
+function hold(){const t=rad(S.th),R=S.L*Math.sin(t);S.p=[R,0,S.L*Math.cos(t)];S.v=[0,0,0];S.running=false;trailN=0;
+  mark.scale.x=R+15;mark.position.x=(R+15)/2;}
+function release(){hold();const t=rad(S.th),R=S.L*Math.sin(t);
+  const v0=Math.sqrt(G*R*Math.tan(t))*(1+randn()*0.015),d=randn()*0.012;
+  S.v=[v0*Math.sin(d),v0*Math.cos(d),0];
+  const vr=(S.p[0]*S.v[0]+S.p[1]*S.v[1]+S.p[2]*S.v[2])/(S.L*S.L);S.v=S.v.map((x,i)=>x-vr*S.p[i]);
+  S.running=true;$('#state').textContent='轉動中。要改擺長或擺角，先按「抓住重來」。';}
+$('#L').oninput=e=>{S.L=+e.target.value;$('#Lv').textContent=S.L.toFixed(1)+' cm';if(!S.running)hold();};
+$('#th').oninput=e=>{S.th=+e.target.value;$('#thv').textContent=S.th+'°';if(!S.running)hold();};
+$('#go').onclick=()=>{if(!S.running)release();};
+$('#stop').onclick=()=>{hold();$('#state').textContent='螺帽拉在起始位置，按「放手」開始轉。';};
+function lockSliders(){$('#L').disabled=$('#th').disabled=S.running;}
+hold();
+
+/* ---------- 碼錶 ---------- */
+const sw={run:false,t0:0,acc:0},laps=[];
+const now=()=>sw.run?sw.acc+(performance.now()-sw.t0)/1000:sw.acc;
+const fmt=t=>{const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+(Math.floor(s*100)/100).toFixed(2).padStart(5,'0');};
+function toggle(){if(!sw.run){sw.run=true;sw.t0=performance.now();}
+  else{sw.acc+=(performance.now()-sw.t0)/1000;sw.run=false;laps.unshift({t:Math.floor(sw.acc*100)/100,L:S.L,th:S.th});renderLaps();}
+  $('#sw').classList.toggle('run',sw.run);}
+function renderLaps(){$('#laps').innerHTML=laps.length?laps.map(l=>`<li>${l.t.toFixed(2)} s <span style="opacity:.7">(L ${l.L.toFixed(1)}, θ ${l.th}°)</span></li>`).join(''):'<li style="list-style:none;margin-left:-1.6em">按停碼錶後，時間會記在這裡</li>';}
+renderLaps();
+$('#swGo').onclick=toggle;
+$('#swReset').onclick=()=>{if(!sw.run)sw.acc=0;};
+$('#clearLaps').onclick=()=>{laps.length=0;renderLaps();};
+document.addEventListener('keydown',e=>{if(e.code!=='Space')return;if(e.target.tagName==='BUTTON')return;e.preventDefault();toggle();});
+
+/* ---------- 主迴圈：依真實時間推進，和碼錶同步 ---------- */
+let last=performance.now(),acc=0,tr=0;const DT=0.0005;
+function advance(){const n=performance.now();let el=(n-last)/1000;last=n;if(el>1.5)el=1.5;
+  if(S.running){acc+=el;while(acc>=DT){step(DT);acc-=DT;tr+=DT;
+    if(tr>=0.012){tr=0;trailPos.copyWithin(3,0,(TRAIL-1)*3);trailPos[0]=S.p[0];trailPos[1]=-S.p[2];trailPos[2]=S.p[1];trailN=Math.min(TRAIL,trailN+1);}}}
+  else acc=0;}
+setInterval(advance,20);
+function frame(){advance();lockSliders();
+  const x=S.p[0],y=-S.p[2],z=S.p[1];nut.position.set(x,y,z);
+  const ap=threadGeo.attributes.position;ap.setXYZ(1,x,y+0.6,z);ap.needsUpdate=true;
+  trailGeo.setDrawRange(0,trailN);trailGeo.attributes.position.needsUpdate=true;
+  $('#sw').textContent=fmt(now());
+  resize();placeCam();renderer.render(scene,camera);requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
